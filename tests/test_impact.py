@@ -9,7 +9,7 @@ import pytest
 from doc_impact.data import Question, load_chunks, load_labels, load_questions, split_document
 from doc_impact.evaluate import score
 from doc_impact.graph import analyse
-from doc_impact.llm import DIMENSIONS, LLM
+from doc_impact.llm import DIMENSIONS, LLM, DailyQuotaExhausted, wait_for_quota
 
 DATA = Path(__file__).parent.parent / "data"
 
@@ -114,3 +114,22 @@ def test_dataset_is_consistent():
         assert set(labels["outdated_docs"]) <= docs
         old, new = load_chunks(DATA / "docs"), load_chunks(DATA / "docs", change)
         assert len(set(new) - set(old)) == 1
+
+
+def test_waits_for_the_minute_quota_but_not_for_the_daily_one():
+    replies = iter([RuntimeError("429 'quotaId': 'PerMinute' retry in 3.5s"), "ok"])
+    waits = []
+
+    def call():
+        reply = next(replies)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    assert wait_for_quota(call, sleep=waits.append) == "ok" and waits == [4.5]
+
+    def daily():
+        raise RuntimeError("429 'quotaId': 'RequestsPerDay'")
+
+    with pytest.raises(DailyQuotaExhausted):
+        wait_for_quota(daily, sleep=waits.append)

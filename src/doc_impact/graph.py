@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from .data import Chunk, Question
 from .llm import LLM
-from .rag import NumpyIndex, answer, embed_chunk, retrieve
+from .rag import NumpyIndex, answer, embed_chunk, retrieve_all
 
 CANDIDATES = 8
 
@@ -82,17 +82,38 @@ class State(TypedDict, total=False):
     llm_calls: Annotated[int, operator.add]
 
 
+def diff_chunks(old_chunks: list[Chunk], new_chunks: list[Chunk]) -> list[tuple[Chunk | None, Chunk | None]]:
+    old, new = {c.id: c for c in old_chunks}, {c.id: c for c in new_chunks}
+    return [(old.get(i), new.get(i)) for i in sorted(old.keys() | new.keys()) if old.get(i) != new.get(i)]
+
+
 def read_diff(state: State) -> State:
-    old = {c.id: c for c in state["old_chunks"]}
-    new = {c.id: c for c in state["new_chunks"]}
-    ids = sorted(old.keys() | new.keys())
-    return {"diff": [(old.get(i), new.get(i)) for i in ids if old.get(i) != new.get(i)]}
+    return {"diff": diff_chunks(state["old_chunks"], state["new_chunks"])}
+
+
+def find_outdated(diff, chunks: list[Chunk], llm: LLM) -> list[Outdated]:
+    """Sections about the same topic as the change that still say what the old version said."""
+    changed_ids = {c.id for pair in diff for c in pair if c}
+    index = NumpyIndex([c for c in chunks if c.id not in changed_ids], llm)
+    outdated: list[Outdated] = []
+    for old, new in diff:
+        candidates = index.search(embed_chunk(old or new, llm), CANDIDATES)
+        prompt = CONTRADICTION_PROMPT.format(
+            title=(new or old).title,
+            old=old.text if old else "(this section did not exist)",
+            new=new.text if new else "(section deleted)",
+            candidates="\n\n".join(f"{n}. [{c.title}]\n{c.text}" for n, c in enumerate(candidates, 1)),
+        )
+        for item in llm.structured(prompt, Contradictions).outdated:
+            if 1 <= item.section <= len(candidates):
+                chunk_id = candidates[item.section - 1].id
+                outdated.append({"chunk_id": chunk_id, "quote": item.quote, "reason": item.reason})
+    return outdated
 
 
 def build_graph(llm: LLM):
     def contexts(state: State, chunks: list[Chunk]) -> dict[str, list[Chunk]]:
-        index = NumpyIndex(chunks, llm)
-        return {q.id: retrieve(q.question, index, llm) for q in state["questions"]}
+        return retrieve_all(state["questions"], NumpyIndex(chunks, llm), llm)
 
     def find_changed_contexts(state: State) -> State:
         """Same context, same prompt: only questions that now retrieve different text can break."""
@@ -100,23 +121,7 @@ def build_graph(llm: LLM):
         return {"changed_contexts": [i for i in old if old[i] != new[i]]}
 
     def find_contradictions(state: State) -> State:
-        """Look for sections about the same topic that still say what the old version said."""
-        changed_ids = {c.id for pair in state["diff"] for c in pair if c}
-        others = [c for c in state["new_chunks"] if c.id not in changed_ids]
-        index = NumpyIndex(others, llm)
-        outdated: list[Outdated] = []
-        for old, new in state["diff"]:
-            candidates = index.search(embed_chunk(old or new, llm), CANDIDATES)
-            prompt = CONTRADICTION_PROMPT.format(
-                title=(new or old).title,
-                old=old.text if old else "(this section did not exist)",
-                new=new.text if new else "(section deleted)",
-                candidates="\n\n".join(f"{n}. [{c.title}]\n{c.text}" for n, c in enumerate(candidates, 1)),
-            )
-            for item in llm.structured(prompt, Contradictions).outdated:
-                if 1 <= item.section <= len(candidates):
-                    chunk_id = candidates[item.section - 1].id
-                    outdated.append({"chunk_id": chunk_id, "quote": item.quote, "reason": item.reason})
+        outdated = find_outdated(state["diff"], state["new_chunks"], llm)
         return {"outdated": outdated, "llm_calls": len(state["diff"])}
 
     def select_questions(state: State) -> State:

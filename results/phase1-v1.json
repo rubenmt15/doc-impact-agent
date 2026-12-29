@@ -1,0 +1,121 @@
+[
+  {
+    "change": "closed-on-sundays",
+    "trial": 0,
+    "expected": {
+      "q27": "BROKEN"
+    },
+    "tool": {
+      "q27": "BROKEN"
+    },
+    "tool_calls": 3,
+    "tool_docs": [],
+    "expected_docs": [],
+    "baseline": [
+      "q27"
+    ],
+    "baseline_calls": 30,
+    "questions": 30,
+    "failing_before": []
+  },
+  {
+    "change": "free-shipping-75",
+    "trial": 0,
+    "expected": {
+      "q13": "BROKEN",
+      "q30": "BROKEN",
+      "q24": "STALE"
+    },
+    "tool": {
+      "q13": "BROKEN",
+      "q24": "STALE",
+      "q30": "BROKEN"
+    },
+    "tool_calls": 14,
+    "tool_docs": [
+      "loyalty.md"
+    ],
+    "expected_docs": [
+      "loyalty.md"
+    ],
+    "baseline": [
+      "q13",
+      "q30"
+    ],
+    "baseline_calls": 30,
+    "questions": 30,
+    "failing_before": []
+  },
+  {
+    "change": "refunds-10-days",
+    "trial": 0,
+    "expected": {
+      "q06": "BROKEN",
+      "q26": "STALE"
+    },
+    "tool": {
+      "q06": "BROKEN",
+      "q26": "STALE"
+    },
+    "tool_calls": 8,
+    "tool_docs": [
+      "payments.md"
+    ],
+    "expected_docs": [
+      "payments.md"
+    ],
+    "baseline": [
+      "q06"
+    ],
+    "baseline_calls": 30,
+    "questions": 30,
+    "failing_before": []
+  },
+  {
+    "change": "returns-14-days",
+    "trial": 0,
+    "expected": {
+      "q01": "BROKEN",
+      "q05": "BROKEN",
+      "q10": "STALE",
+      "q28": "STALE"
+    },
+    "tool": {
+      "q01": "STALE",
+      "q05": "BROKEN",
+      "q10": "STALE",
+      "q23": "STALE",
+      "q28": "STALE"
+    },
+    "tool_calls": 24,
+    "tool_docs": [
+      "gifts.md",
+      "loyalty.md",
+      "stores.md"
+    ],
+    "expected_docs": [
+      "gifts.md",
+      "loyalty.md",
+      "stores.md"
+    ],
+    "baseline": [
+      "q05"
+    ],
+    "baseline_calls": 30,
+    "questions": 30,
+    "failing_before": []
+  },
+  {
+    "change": "warranty-typo",
+    "trial": 0,
+    "expected": {},
+    "tool": {},
+    "tool_calls": 4,
+    "tool_docs": [],
+    "expected_docs": [],
+    "baseline": [],
+    "baseline_calls": 30,
+    "questions": 30,
+    "failing_before": []
+  }
+]

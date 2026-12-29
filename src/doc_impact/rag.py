@@ -4,7 +4,7 @@ from typing import Protocol
 
 import numpy as np
 
-from .data import Chunk
+from .data import Chunk, Question
 from .llm import LLM
 
 TOP_K = 3
@@ -29,7 +29,7 @@ class VectorIndex(Protocol):
 class NumpyIndex:
     def __init__(self, chunks: list[Chunk], llm: LLM):
         self._chunks = chunks
-        self._matrix = np.stack([embed_chunk(c, llm) for c in chunks])
+        self._matrix = np.stack(llm.embed_many([chunk_text(c) for c in chunks]))
 
     def search(self, vector, k):
         # Vectors have length 1, so the dot product is the cosine similarity.
@@ -37,12 +37,18 @@ class NumpyIndex:
         return [self._chunks[i] for i in order]
 
 
+def chunk_text(chunk: Chunk) -> str:
+    return f"title: {chunk.title} | text: {chunk.text}"
+
+
 def embed_chunk(chunk: Chunk, llm: LLM) -> np.ndarray:
-    return llm.embed(f"title: {chunk.title} | text: {chunk.text}")
+    return llm.embed(chunk_text(chunk))
 
 
-def retrieve(question: str, index: VectorIndex, llm: LLM) -> list[Chunk]:
-    return index.search(llm.embed(f"task: question answering | query: {question}"), TOP_K)
+def retrieve_all(questions: list[Question], index: VectorIndex, llm: LLM) -> dict[str, list[Chunk]]:
+    """The context each question would get, by question id."""
+    vectors = llm.embed_many([f"task: question answering | query: {q.question}" for q in questions])
+    return {q.id: index.search(v, TOP_K) for q, v in zip(questions, vectors, strict=True)}
 
 
 def answer(question: str, context: list[Chunk], llm: LLM) -> str:

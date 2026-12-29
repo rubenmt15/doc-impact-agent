@@ -65,7 +65,7 @@ def main(argv=None) -> int:
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--recordings", type=Path, default=Path("recordings/gemini.json"))
     parser.add_argument("--offline", action="store_true", help="use recorded responses only")
-    parser.add_argument("--rpm", type=float, default=10, help="maximum requests per minute")
+    parser.add_argument("--rpm", type=float, default=14, help="maximum requests per minute (free tier: 15)")
     commands = parser.add_subparsers(required=True)
     p = commands.add_parser("check", help="analyse one change (exit code 1 if any answer is affected)")
     p.add_argument("change", help="folder with the new version of the documents")

@@ -3,7 +3,11 @@
 import base64
 import hashlib
 import json
+import re
+import sys
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Protocol
 
@@ -21,10 +25,34 @@ class Backend(Protocol):
     def embed(self, text: str) -> list[float]: ...
 
 
+class DailyQuotaExhausted(RuntimeError):
+    pass
+
+
+def wait_for_quota(call, attempts: int = 6, sleep=time.sleep):
+    """Retry when the per-minute quota runs out; stop at once when the daily one does."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return call()
+        except Exception as error:
+            message = str(error)
+            if "429" not in message and "RESOURCE_EXHAUSTED" not in message:
+                raise
+            quota = ", ".join(dict.fromkeys(re.findall(r"'(?:quotaId|quotaValue)': '([^']+)'", message)))
+            if "PerDay" in message:
+                raise DailyQuotaExhausted(f"Daily Gemini quota exhausted ({quota}). Finished calls are recorded.") from None
+            if attempt == attempts:
+                raise
+            delay = re.search(r"retry in ([\d.]+)s", message)
+            seconds = min(float(delay.group(1)) + 1 if delay else 20.0, 65.0)
+            print(f"[quota: {quota or 'per minute'}; waiting {seconds:.0f}s]", file=sys.stderr)
+            sleep(seconds)
+
+
 class Gemini:
     """The real API. The key comes only from the project's .env, never from the environment."""
 
-    def __init__(self, env_file: Path, requests_per_minute: float = 10):
+    def __init__(self, env_file: Path, requests_per_minute: float = 14):
         key = dotenv_values(env_file).get("GEMINI_API_KEY")
         if not key:
             raise RuntimeError(f"This call is not recorded and there is no GEMINI_API_KEY in {env_file}")
@@ -32,19 +60,21 @@ class Gemini:
         from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
 
         self._limiter = InMemoryRateLimiter(requests_per_second=requests_per_minute / 60, max_bucket_size=1)
-        self._chat = ChatGoogleGenerativeAI(model=CHAT_MODEL, api_key=key, rate_limiter=self._limiter)
+        self._chat = ChatGoogleGenerativeAI(model=CHAT_MODEL, api_key=key, rate_limiter=self._limiter, max_retries=1)
+        self._embed_limiter = InMemoryRateLimiter(requests_per_second=1.5, max_bucket_size=5)
         self._embeddings = GoogleGenerativeAIEmbeddings(
             model=EMBEDDING_MODEL, api_key=key, output_dimensionality=DIMENSIONS
         )
 
     def generate(self, prompt, schema):
         if schema is None:
-            return self._chat.invoke(prompt).text
-        return self._chat.with_structured_output(schema, method="json_schema").invoke(prompt).model_dump_json()
+            return wait_for_quota(lambda: self._chat.invoke(prompt).text)
+        chat = self._chat.with_structured_output(schema, method="json_schema")
+        return wait_for_quota(lambda: chat.invoke(prompt)).model_dump_json()
 
     def embed(self, text):
-        self._limiter.acquire()
-        return self._embeddings.embed_query(text)
+        self._embed_limiter.acquire()
+        return wait_for_quota(lambda: self._embeddings.embed_query(text))
 
 
 class LLM:
@@ -98,3 +128,7 @@ class LLM:
 
         vector = np.frombuffer(base64.b64decode(self._recorded([EMBEDDING_MODEL, DIMENSIONS, text], call)), "<f4")
         return vector / np.linalg.norm(vector)
+
+    def embed_many(self, texts: list[str]) -> list[np.ndarray]:
+        with ThreadPoolExecutor(8) as pool:
+            return list(pool.map(self.embed, texts))

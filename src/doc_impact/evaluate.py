@@ -1,17 +1,20 @@
 """Compare the tool with rerunning every test, using the hand-written labels."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .data import load_chunks, load_labels, load_questions
 from .graph import analyse
 from .llm import LLM
-from .rag import NumpyIndex, answer, retrieve
+from .rag import NumpyIndex, answer, retrieve_all
 
 
 def rerun_all(chunks, questions, llm) -> set[str]:
     """The baseline: answer every question and return the ids that fail."""
-    index = NumpyIndex(chunks, llm)
-    return {q.id for q in questions if not q.passes(answer(q.question, retrieve(q.question, index, llm), llm))}
+    contexts = retrieve_all(questions, NumpyIndex(chunks, llm), llm)
+    with ThreadPoolExecutor(4) as pool:
+        replies = pool.map(lambda q: answer(q.question, contexts[q.id], llm), questions)
+        return {q.id for q, reply in zip(questions, replies, strict=True) if not q.passes(reply)}
 
 
 def evaluate_change(data: Path, change: Path, llm: LLM, failing_before: set[str]) -> dict:

@@ -35,16 +35,37 @@ def split_document(name: str, text: str) -> list[Chunk]:
     return chunks
 
 
-def load_chunks(folder: Path, change: Path | None = None) -> list[Chunk]:
-    """Chunks of every document in `folder`; files in `change` replace those with the same name."""
-    files = {p.name: p for p in sorted(folder.glob("*.md"))}
+def load_docs(folder: Path, change: Path | None = None) -> dict[str, str]:
+    """Text of every document by name; files in `change` replace those with the same name."""
+    docs = {p.name: p.read_text("utf-8") for p in folder.glob("*.md")}
     if change:
-        files |= {p.name: p for p in sorted(change.glob("*.md"))}
-    return [c for name in sorted(files) for c in split_document(name, files[name].read_text("utf-8"))]
+        docs |= {p.name: p.read_text("utf-8") for p in change.glob("*.md")}
+    return docs
+
+
+def split_docs(docs: dict[str, str]) -> list[Chunk]:
+    return [c for name in sorted(docs) for c in split_document(name, docs[name])]
+
+
+def load_chunks(folder: Path, change: Path | None = None) -> list[Chunk]:
+    return split_docs(load_docs(folder, change))
+
+
+def replace_section(text: str, heading: str, body: str) -> str:
+    pattern = rf"(^## {re.escape(heading)}[ \t]*\n)(.*?)(?=^## |\Z)"
+    new, count = re.subn(pattern, lambda m: f"{m[1]}{body.strip()}\n\n", text, flags=re.MULTILINE | re.DOTALL)
+    if count != 1:
+        raise ValueError(f"Expected one section called {heading!r}, found {count}")
+    return new.rstrip("\n") + "\n"
 
 
 def load_questions(path: Path) -> list[Question]:
     return [Question(q["id"], q["question"], tuple(q["expected"])) for q in json.loads(path.read_text("utf-8"))]
+
+
+def dump_questions(questions: list[Question]) -> str:
+    rows = [{"id": q.id, "question": q.question, "expected": list(q.expected)} for q in questions]
+    return "[\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rows) + "\n]\n"
 
 
 def load_labels(change: Path) -> dict:
