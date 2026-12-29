@@ -93,3 +93,18 @@ def test_waits_for_the_minute_quota_but_not_for_the_daily_one():
 
     with pytest.raises(DailyQuotaExhausted):
         wait_for_quota(daily, sleep=waits.append)
+
+
+@pytest.mark.parametrize("text", ["# T\n\n## A\nx\n\n## A\ny\n", "# T\n\nintro\n\n## A\nx\n", "# T\n"])
+def test_documents_whose_changes_could_be_missed_are_refused(text):
+    with pytest.raises(ValueError):
+        split_document("t.md", text)
+
+
+def test_two_processes_keep_each_others_recordings(tmp_path):
+    path = tmp_path / "rec.json"
+    first, second = LLM(path, FakeGemini), LLM(path, FakeGemini)
+    prompts = [f"Information:\n[A]\n{word}" for word in ("one", "two")]
+    first.text(prompts[0])
+    second.text(prompts[1])
+    assert [LLM(path).text(p) for p in prompts] == ["one", "two"]

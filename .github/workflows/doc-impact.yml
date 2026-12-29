@@ -29,6 +29,9 @@ jobs:
           for file in data/docs/*.md; do
             cmp -s "$file" "base/$file" || cp "$file" change/
           done
+          for file in base/data/docs/*.md; do
+            [ -f "${file#base/}" ] || { echo "Deleting a whole document is not supported yet: ${file#base/}"; exit 1; }
+          done
           if [ -z "$(ls change)" ]; then echo "No document changed."; exit 0; fi
           set +e
           doc-impact --data base/data check change --questions data/questions.json > report.txt

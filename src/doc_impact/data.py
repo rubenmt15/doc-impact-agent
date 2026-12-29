@@ -28,6 +28,10 @@ class Question:
 def split_document(name: str, text: str) -> list[Chunk]:
     title, *sections = re.split(r"^## ", text, flags=re.MULTILINE)
     title = title.strip().removeprefix("# ")
+    headings = [s.partition("\n")[0].strip() for s in sections]
+    # Text outside a section, or two sections with one name, could change without being noticed.
+    if not sections or "\n" in title or len(set(headings)) != len(headings):
+        raise ValueError(f"{name}: a document needs a title and then `##` sections with different names")
     chunks = []
     for section in sections:
         heading, _, body = section.partition("\n")

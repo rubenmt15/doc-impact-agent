@@ -1,4 +1,5 @@
-# The API with Postgres. It replays recorded answers; to call Gemini, set DOC_IMPACT_OFFLINE to 0.
+# The API with Postgres. It replays recorded answers. To call Gemini, set DOC_IMPACT_OFFLINE to 0
+# and mount .env (see below).
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -17,4 +18,11 @@ services:
       DOC_IMPACT_DATABASE_URL: postgresql://postgres:local-only@db:5432/postgres
       DOC_IMPACT_OFFLINE: "1"
     ports: ["127.0.0.1:8000:8000"]
-    volumes: ["./.env:/app/.env:ro"]
+    volumes:
+      - reviews:/app/.doc-impact
+      - approved:/app/out
+      # To call Gemini, create .env first and uncomment this line:
+      # - ./.env:/app/.env:ro
+volumes:
+  reviews:
+  approved:

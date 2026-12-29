@@ -5,6 +5,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
+import httpx
 from dotenv import dotenv_values
 
 from .data import load_chunks, load_docs, load_questions
@@ -118,14 +119,16 @@ def fix(args, make_llm) -> int:
 
 
 def decide(args, make_llm) -> int:
-    from langgraph.types import Command
+    from .fix import resume
 
-    config = {"configurable": {"thread_id": args.thread}}
     with closing(connect(args)) as db:
         graph = open_fix_graph(args, db, make_llm(0))
-        if graph.get_state(config).next != ("approve",):
-            sys.exit(f"Nothing is waiting for approval in {args.thread!r}")
-        final = graph.invoke(Command(resume=args.decision(args)), config, version="v2").value
+        try:
+            final = resume(graph, args.thread, args.decision(args))
+        except LookupError as error:
+            sys.exit(str(error))
+        except (httpx.HTTPError, RuntimeError, OSError) as error:
+            sys.exit(f"Approved, but publishing failed: {error}\nRun the same command to try again.")
     if final["decision"] == "reject":
         print("Rejected. Nothing was written.")
         return 0

@@ -49,7 +49,7 @@ The answer must match all of these regular expressions (case insensitive): {expe
 According to the new documentation, does the correct answer change so that these expressions are wrong?
 If so, write the new expressions in the same style: short, one per fact, matching only the key fact.
 Answers to yes/no questions always start with "Yes" or "No", so use ^yes\\b or ^no\\b for them.
-If the expressions are still right, return them unchanged.{feedback}"""
+If the expressions are still right, return them unchanged."""
 
 
 class SectionRewrite(BaseModel):
@@ -94,7 +94,9 @@ class FixState(TypedDict, total=False):
 
 
 class Publisher(Protocol):
-    def publish(self, change: str, files: dict[str, str], summary: str) -> str: ...
+    def publish(self, change: str, files: dict[str, str], originals: dict[str, str], summary: str) -> str:
+        """`originals` has the text each file had when the change was analysed."""
+        ...
 
 
 class FolderPublisher:
@@ -103,8 +105,10 @@ class FolderPublisher:
     def __init__(self, folder: Path):
         self.folder = folder
 
-    def publish(self, change, files, summary):
+    def publish(self, change, files, originals, summary):
         target = self.folder / change
+        for old in [*target.glob("docs/*.md"), target / "questions.json"]:
+            old.unlink(missing_ok=True)  # left by an earlier approval of the same change
         for name, text in (files | {"SUMMARY.md": summary}).items():
             path = target / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -208,11 +212,7 @@ def build_fix_graph(llm: LLM, publisher: Publisher, checkpointer):
             if not failing or state["affected"].get(q.id) == "ALREADY FAILING":
                 updates.pop(q.id, None)
                 continue
-            if q.id in updates and q.id not in state["problems"]:
-                continue
-            prompt = TEST_UPDATE_PROMPT.format(
-                change=describe(diff), question=q.question, expected=list(q.expected), feedback=feedback(state, q.id)
-            )
+            prompt = TEST_UPDATE_PROMPT.format(change=describe(diff), question=q.question, expected=list(q.expected))
             new = llm.structured(prompt, NewExpectation)
             updates.pop(q.id, None)
             if new.expectation_changed and valid(new.expected):
@@ -245,7 +245,10 @@ def build_fix_graph(llm: LLM, publisher: Publisher, checkpointer):
         }
 
     def next_step(state: FixState) -> Literal["propose_doc_fixes", "approve"]:
-        return "propose_doc_fixes" if state["problems"] and state["rounds"] < MAX_ROUNDS else "approve"
+        # Only documents are retried. Retrying an expected answer because the chatbot fails it would
+        # push the test towards whatever the chatbot says, so those problems go to the person.
+        documents = any("#" in key for key in state["problems"])
+        return "propose_doc_fixes" if documents and state["rounds"] < MAX_ROUNDS else "approve"
 
     def approve(state: FixState) -> Command[Literal["publish", "__end__"]]:
         # interrupt() saves the state and stops the run. When someone resumes it, this node starts
@@ -265,9 +268,11 @@ def build_fix_graph(llm: LLM, publisher: Publisher, checkpointer):
         questions = updated_questions(state) if with_tests else load(state)
         if with_tests and state["test_updates"]:
             files["questions.json"] = dump_questions(questions)
+        originals = {f"docs/{n}": t for n, t in state["old_docs"].items()}
+        originals["questions.json"] = dump_questions(load(state))
         red = [q.id for q in questions if q.id in state["answers"] and not q.passes(state["answers"][q.id])]
         return {
-            "published": publisher.publish(state["change"], files, summary(state, with_tests)),
+            "published": publisher.publish(state["change"], files, originals, summary(state, with_tests)),
             "still_red": red,
         }
 
@@ -281,6 +286,17 @@ def build_fix_graph(llm: LLM, publisher: Publisher, checkpointer):
     graph.add_conditional_edges("verify", next_step)
     graph.add_edge("publish", END)
     return graph.compile(checkpointer=checkpointer)
+
+
+def resume(graph, thread: str, decision: str) -> dict:
+    """Deliver a decision. If publishing failed after an approval, the same decision tries again."""
+    config = {"configurable": {"thread_id": thread}}
+    snapshot = graph.get_state(config)
+    if snapshot.next == ("approve",):
+        return graph.invoke(Command(resume=decision), config)
+    if snapshot.next == ("publish",) and snapshot.values["decision"] == decision:
+        return graph.invoke(None, config)
+    raise LookupError(f"Review {thread!r} is not waiting for this decision")
 
 
 def start_state(change: str, old_docs: dict[str, str], new_docs: dict[str, str], questions: list[Question]) -> FixState:

@@ -1,12 +1,15 @@
 """Open a pull request with the approved files, through GitHub's REST API."""
 
 import base64
+import hashlib
+import json
 
 import httpx
 
 
 class GitHubPublisher:
-    """Runs only after approval. Publishing the same change twice updates one pull request."""
+    """Runs only after approval. The branch name depends on the content: retrying the same approval
+    reuses its pull request, and a different approval never mixes with it."""
 
     def __init__(self, repository: str, token: str, base: str = "main", folder: str = "data", transport=None):
         self.base, self.folder = base, folder
@@ -24,10 +27,22 @@ class GitHubPublisher:
             response.raise_for_status()
         return response
 
-    def publish(self, change: str, files: dict[str, str], summary: str) -> str:
-        branch = f"doc-impact/{change}"
+    def _check_unchanged(self, name: str, original: str | None, sha: str):
+        """Refuse to overwrite an edit that someone merged after the analysis."""
+        response = self._request("GET", f"/contents/{self.folder}/{name}", params={"ref": sha}, allow=(404,))
+        current = None
+        if response.status_code != 404:
+            current = base64.b64decode(response.json()["content"]).decode().replace("\r\n", "\n")
+        if current != original:
+            raise RuntimeError(f"{name} has changed on {self.base} since the analysis. Run fix again.")
+
+    def publish(self, change: str, files: dict[str, str], originals: dict[str, str], summary: str) -> str:
+        digest = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()[:8]
+        branch = f"doc-impact/{change}-{digest}"
         if self._request("GET", f"/git/ref/heads/{branch}", allow=(404,)).status_code == 404:
             sha = self._request("GET", f"/git/ref/heads/{self.base}").json()["object"]["sha"]
+            for name in files:
+                self._check_unchanged(name, originals.get(name), sha)
             self._request("POST", "/git/refs", json={"ref": f"refs/heads/{branch}", "sha": sha})
         for name, text in files.items():
             path = f"/contents/{self.folder}/{name}"

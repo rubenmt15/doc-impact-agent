@@ -112,3 +112,11 @@ def test_replace_section_only_touches_that_section():
     assert replace_section(text, "Return window", "Return items within 14 days.") == RETURNS.format(14)
     with pytest.raises(ValueError):
         replace_section(text, "Missing", "x")
+
+
+def test_a_later_approval_does_not_keep_files_from_an_earlier_one(workflow, tmp_path):
+    for decision, has_questions in (("all", True), ("docs", False)):
+        graph = workflow(FakeFixer())
+        begin(graph)
+        graph.invoke(Command(resume=decision), CONFIG)
+        assert (tmp_path / "out/change/questions.json").exists() == has_questions

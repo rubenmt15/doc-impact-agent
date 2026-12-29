@@ -10,13 +10,13 @@ import uuid
 from pathlib import Path
 from typing import Literal
 
+import httpx
 from fastapi import FastAPI, HTTPException
 from langgraph.checkpoint.sqlite import SqliteSaver
-from langgraph.types import Command
 from pydantic import BaseModel, Field
 
-from .data import load_docs, load_questions
-from .fix import FolderPublisher, Publisher, build_fix_graph, start_state
+from .data import load_docs, load_questions, split_docs
+from .fix import FolderPublisher, Publisher, build_fix_graph, resume, start_state
 from .llm import LLM, Gemini
 
 
@@ -43,9 +43,9 @@ def create_app(data: Path, llm: LLM, publisher: Publisher, database: Path) -> Fa
         if not snapshot.values:
             raise HTTPException(404, "Unknown review")
         state = snapshot.values
-        waiting = snapshot.next == ("approve",)
+        steps = {("approve",): "waiting for approval", ("publish",): "publishing failed"}
         keys = ("change", "affected", "doc_fixes", "test_updates", "problems", "published", "still_red")
-        status = "waiting for approval" if waiting else state.get("decision", "unfinished")
+        status = steps.get(snapshot.next) or state.get("decision", "unfinished")
         return {"id": review, "status": status} | {k: state[k] for k in keys if k in state}
 
     # Plain `def` endpoints: FastAPI runs them in a thread, so a slow model does not block the server.
@@ -56,6 +56,10 @@ def create_app(data: Path, llm: LLM, publisher: Publisher, database: Path) -> Fa
             raise HTTPException(422, f"Invalid document names: {bad}")
         if all(old.get(n) == t for n, t in body.docs.items()):
             raise HTTPException(422, "These documents are identical to the current ones")
+        try:
+            split_docs(body.docs)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
         review = uuid.uuid4().hex
         state = start_state(body.change, old, old | body.docs, load_questions(data / "questions.json"))
         graph.invoke(state, config(review))
@@ -67,9 +71,13 @@ def create_app(data: Path, llm: LLM, publisher: Publisher, database: Path) -> Fa
 
     @app.post("/reviews/{review}/decision")
     def decide(review: str, body: Decision) -> dict:
-        if view(review)["status"] != "waiting for approval":
-            raise HTTPException(409, "This review is not waiting for a decision")
-        graph.invoke(Command(resume=body.decision), config(review))
+        view(review)  # 404 if it does not exist
+        try:
+            resume(graph, review, body.decision)
+        except LookupError as error:
+            raise HTTPException(409, str(error)) from None
+        except (httpx.HTTPError, RuntimeError, OSError):
+            raise HTTPException(502, "Approved, but publishing failed. Send the same decision to retry.") from None
         return view(review)
 
     @app.get("/health")

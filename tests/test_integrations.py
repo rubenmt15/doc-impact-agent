@@ -25,10 +25,13 @@ class FakeGitHub:
 
     def __init__(self):
         self.refs, self.files, self.pulls, self.writes = {"heads/main": "abc"}, {}, [], []
+        self.main, self.down = {}, False
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/repos/me/repo")
         body = json.loads(request.content) if request.content else {}
+        if self.down:
+            return httpx.Response(500)
         if request.method != "GET":
             self.writes.append((request.method, path))
         if path.startswith("/git/ref/"):
@@ -38,6 +41,10 @@ class FakeGitHub:
             self.refs[body["ref"].removeprefix("refs/")] = body["sha"]
             return httpx.Response(201, json={})
         if path.startswith("/contents/"):
+            if request.url.params.get("ref") == "abc":
+                text = self.main.get(path.removeprefix("/contents/data/"))
+                content = base64.b64encode((text or "").encode()).decode()
+                return httpx.Response(200, json={"content": content}) if text else httpx.Response(404)
             if request.method == "GET":
                 return httpx.Response(200, json={"sha": "old"}) if path in self.files else httpx.Response(404)
             assert body["branch"] != "main"
@@ -70,11 +77,18 @@ def test_api_opens_a_pull_request_only_after_approval(tmp_path):
     github = FakeGitHub()
     publisher = GitHubPublisher("me/repo", "fake-token", transport=httpx.MockTransport(github))
     client = make_client(tmp_path, publisher)
+    github.main = {
+        "docs/returns.md": RETURNS.format(30), "docs/gifts.md": GIFTS, "questions.json": dump_questions(QUESTIONS),
+    }
     review = client.post("/reviews", json=CHANGE).json()
     assert review["status"] == "waiting for approval" and review["affected"] == {"q1": "BROKEN", "q2": "STALE"}
     assert github.writes == []
     # A new server process finds the same review in the checkpoint database.
     client = make_client(tmp_path, publisher)
+    github.down = True
+    assert client.post(f"/reviews/{review['id']}/decision", json={"decision": "all"}).status_code == 502
+    assert client.get(f"/reviews/{review['id']}").json()["status"] == "publishing failed"
+    github.down = False
     done = client.post(f"/reviews/{review['id']}/decision", json={"decision": "all"}).json()
     assert done["published"] == "https://github.com/me/repo/pull/1" and done["still_red"] == []
     assert sorted(github.files) == [
@@ -87,10 +101,18 @@ def test_api_opens_a_pull_request_only_after_approval(tmp_path):
 def test_publishing_twice_keeps_one_pull_request():
     github = FakeGitHub()
     publisher = GitHubPublisher("me/repo", "fake-token", transport=httpx.MockTransport(github))
-    for text in ("one", "two"):
-        publisher.publish("c", {"docs/a.md": text}, text)
+    for summary in ("one", "two"):
+        publisher.publish("c", {"docs/a.md": "new"}, {}, summary)
     assert len(github.pulls) == 1 and github.pulls[0]["body"] == "two"
-    assert github.files["/contents/data/docs/a.md"] == "two"
+
+
+def test_does_not_overwrite_an_edit_merged_after_the_analysis():
+    github = FakeGitHub()
+    github.main = {"docs/a.md": "edited by someone else"}
+    publisher = GitHubPublisher("me/repo", "fake-token", transport=httpx.MockTransport(github))
+    with pytest.raises(RuntimeError, match="has changed"):
+        publisher.publish("c", {"docs/a.md": "new"}, {"docs/a.md": "old"}, "")
+    assert github.writes == []
 
 
 def test_api_rejects_bad_input(tmp_path):
@@ -100,6 +122,7 @@ def test_api_rejects_bad_input(tmp_path):
         CHANGE | {"change": "../evil"},
         CHANGE | {"docs": {"../evil.md": "x"}},
         CHANGE | {"docs": {"returns.md": RETURNS.format(30)}},
+        CHANGE | {"docs": {"returns.md": "no sections"}},
     ):
         assert client.post("/reviews", json=body).status_code == 422
     assert not (tmp_path / "out").exists()

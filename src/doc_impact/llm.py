@@ -117,6 +117,8 @@ class LLM:
 
     def _save(self):
         self._path.parent.mkdir(parents=True, exist_ok=True)
+        if self._path.exists():  # keep what another process recorded in the meantime
+            self._data = json.loads(self._path.read_text("utf-8")) | self._data
         tmp = self._path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self._data, indent=0, sort_keys=True, ensure_ascii=False), "utf-8")
         for attempt in range(20):
