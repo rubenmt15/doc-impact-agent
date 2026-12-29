@@ -1,0 +1,357 @@
+[
+  {
+    "change": "assembly-59",
+    "split": "held-out",
+    "trial": 0,
+    "expected": [
+      "q57",
+      "q58"
+    ],
+    "tool": {
+      "q57": "BROKEN",
+      "q58": "BROKEN"
+    },
+    "tool_calls": 13,
+    "tool_docs": [
+      "faq.md"
+    ],
+    "expected_docs": [
+      "faq.md"
+    ],
+    "baseline": [
+      "q57",
+      "q58"
+    ],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "battery-recycling",
+    "split": "held-out",
+    "trial": 0,
+    "expected": [
+      "q93"
+    ],
+    "tool": {
+      "q93": "BROKEN"
+    },
+    "tool_calls": 3,
+    "tool_docs": [],
+    "expected_docs": [],
+    "baseline": [
+      "q93"
+    ],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "cancel-2-hours",
+    "split": "held-out",
+    "trial": 0,
+    "expected": [
+      "q62",
+      "q63"
+    ],
+    "tool": {
+      "q62": "STALE",
+      "q63": "STALE"
+    },
+    "tool_calls": 17,
+    "tool_docs": [
+      "faq.md"
+    ],
+    "expected_docs": [
+      "faq.md"
+    ],
+    "baseline": [],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "care-plan-8",
+    "split": "held-out",
+    "trial": 0,
+    "expected": [
+      "q67",
+      "q68"
+    ],
+    "tool": {
+      "q67": "BROKEN",
+      "q68": "BROKEN"
+    },
+    "tool_calls": 8,
+    "tool_docs": [],
+    "expected_docs": [],
+    "baseline": [
+      "q67",
+      "q68"
+    ],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "closed-on-sundays",
+    "split": "development",
+    "trial": 0,
+    "expected": [
+      "q27",
+      "q33"
+    ],
+    "tool": {
+      "q27": "BROKEN",
+      "q33": "BROKEN"
+    },
+    "tool_calls": 13,
+    "tool_docs": [
+      "contact.md"
+    ],
+    "expected_docs": [],
+    "baseline": [
+      "q27",
+      "q33"
+    ],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "free-shipping-75",
+    "split": "development",
+    "trial": 0,
+    "expected": [
+      "q13",
+      "q24",
+      "q30",
+      "q32"
+    ],
+    "tool": {
+      "q13": "BROKEN",
+      "q24": "STALE",
+      "q30": "BROKEN",
+      "q32": "BROKEN"
+    },
+    "tool_calls": 21,
+    "tool_docs": [
+      "loyalty.md"
+    ],
+    "expected_docs": [
+      "loyalty.md"
+    ],
+    "baseline": [
+      "q13",
+      "q30",
+      "q32"
+    ],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "mattress-reworded",
+    "split": "held-out",
+    "trial": 0,
+    "expected": [],
+    "tool": {},
+    "tool_calls": 6,
+    "tool_docs": [],
+    "expected_docs": [],
+    "baseline": [],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "no-france",
+    "split": "held-out",
+    "trial": 0,
+    "expected": [
+      "q16",
+      "q36",
+      "q100"
+    ],
+    "tool": {
+      "q100": "STALE",
+      "q16": "STALE",
+      "q36": "STALE"
+    },
+    "tool_calls": 11,
+    "tool_docs": [
+      "trade.md"
+    ],
+    "expected_docs": [
+      "trade.md"
+    ],
+    "baseline": [],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "no-instalments",
+    "split": "held-out",
+    "trial": 0,
+    "expected": [
+      "q25",
+      "q48",
+      "q49"
+    ],
+    "tool": {
+      "q25": "STALE",
+      "q48": "STALE",
+      "q49": "STALE"
+    },
+    "tool_calls": 11,
+    "tool_docs": [
+      "faq.md"
+    ],
+    "expected_docs": [
+      "faq.md"
+    ],
+    "baseline": [],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "outlet-returns",
+    "split": "held-out",
+    "trial": 0,
+    "expected": [
+      "q82"
+    ],
+    "tool": {
+      "q82": "STALE"
+    },
+    "tool_calls": 17,
+    "tool_docs": [
+      "returns.md"
+    ],
+    "expected_docs": [
+      "returns.md"
+    ],
+    "baseline": [],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "phone-until-5",
+    "split": "held-out",
+    "trial": 0,
+    "expected": [
+      "q72"
+    ],
+    "tool": {
+      "q72": "BROKEN"
+    },
+    "tool_calls": 8,
+    "tool_docs": [],
+    "expected_docs": [],
+    "baseline": [
+      "q72"
+    ],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "refunds-10-days",
+    "split": "development",
+    "trial": 0,
+    "expected": [
+      "q06",
+      "q26"
+    ],
+    "tool": {
+      "q06": "STALE",
+      "q26": "STALE"
+    },
+    "tool_calls": 9,
+    "tool_docs": [
+      "payments.md"
+    ],
+    "expected_docs": [
+      "payments.md"
+    ],
+    "baseline": [],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "returns-14-days",
+    "split": "development",
+    "trial": 0,
+    "expected": [
+      "q01",
+      "q05",
+      "q10",
+      "q28",
+      "q31"
+    ],
+    "tool": {
+      "q01": "STALE",
+      "q05": "BROKEN",
+      "q10": "STALE",
+      "q28": "STALE",
+      "q31": "STALE"
+    },
+    "tool_calls": 30,
+    "tool_docs": [
+      "gifts.md",
+      "loyalty.md",
+      "stores.md"
+    ],
+    "expected_docs": [
+      "gifts.md",
+      "loyalty.md",
+      "stores.md"
+    ],
+    "baseline": [
+      "q05"
+    ],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "samples-3",
+    "split": "held-out",
+    "trial": 0,
+    "expected": [
+      "q94"
+    ],
+    "tool": {
+      "q94": "STALE"
+    },
+    "tool_calls": 8,
+    "tool_docs": [
+      "faq.md"
+    ],
+    "expected_docs": [
+      "faq.md"
+    ],
+    "baseline": [],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  },
+  {
+    "change": "warranty-typo",
+    "split": "development",
+    "trial": 0,
+    "expected": [],
+    "tool": {},
+    "tool_calls": 6,
+    "tool_docs": [],
+    "expected_docs": [],
+    "baseline": [],
+    "baseline_calls": 100,
+    "questions": 100,
+    "failing_before": []
+  }
+]
