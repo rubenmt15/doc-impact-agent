@@ -30,13 +30,14 @@ class DailyQuotaExhausted(RuntimeError):
 
 
 def wait_for_quota(call, attempts: int = 6, sleep=time.sleep):
-    """Retry when the per-minute quota runs out; stop at once when the daily one does."""
+    """Retry when the server is busy or the per-minute quota runs out; stop at once when the daily one does."""
     for attempt in range(1, attempts + 1):
         try:
             return call()
         except Exception as error:
             message = str(error)
-            if "429" not in message and "RESOURCE_EXHAUSTED" not in message:
+            overloaded = "503" in message or "UNAVAILABLE" in message
+            if not overloaded and "429" not in message and "RESOURCE_EXHAUSTED" not in message:
                 raise
             quota = ", ".join(dict.fromkeys(re.findall(r"'(?:quotaId|quotaValue)': '([^']+)'", message)))
             if "PerDay" in message:
@@ -44,8 +45,8 @@ def wait_for_quota(call, attempts: int = 6, sleep=time.sleep):
             if attempt == attempts:
                 raise
             delay = re.search(r"retry in ([\d.]+)s", message)
-            seconds = min(float(delay.group(1)) + 1 if delay else 20.0, 65.0)
-            print(f"[quota: {quota or 'per minute'}; waiting {seconds:.0f}s]", file=sys.stderr)
+            seconds = min(float(delay.group(1)) + 1 if delay else 5.0 * attempt, 65.0)
+            print(f"[{'server busy' if overloaded else quota or 'quota'}; waiting {seconds:.0f}s]", file=sys.stderr)
             sleep(seconds)
 
 

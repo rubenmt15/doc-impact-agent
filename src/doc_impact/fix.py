@@ -19,7 +19,7 @@ from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
 from .data import Question, dump_questions, replace_section, split_docs
-from .graph import analyse, diff_chunks, find_outdated
+from .graph import analyse, describe, diff_chunks, find_outdated
 from .llm import LLM
 from .rag import NumpyIndex, answer, retrieve_all
 
@@ -127,14 +127,6 @@ def fixed_docs(state: FixState) -> dict[str, str]:
 def updated_questions(state: FixState) -> list[Question]:
     updates = state.get("test_updates", {})
     return [replace(q, expected=tuple(updates[q.id]["after"])) if q.id in updates else q for q in load(state)]
-
-
-def describe(diff) -> str:
-    return "\n\n".join(
-        f"[{(new or old).title}]\nBefore: {old.text if old else '(did not exist)'}\n"
-        f"After: {new.text if new else '(deleted)'}"
-        for old, new in diff
-    )
 
 
 def feedback(state: FixState, key: str) -> str:

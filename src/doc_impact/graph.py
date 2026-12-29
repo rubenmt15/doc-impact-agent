@@ -31,14 +31,18 @@ Include a section only if a specific statement in it contradicts the new version
 Do not include sections that cover a different case with its own rule.
 If the change does not alter any fact, return an empty list."""
 
-STALE_PROMPT = """A company changed its documentation, but this statement in another document is now outdated:
+STALE_PROMPT = """A company changed its documentation:
+{change}
+
+This statement in another document was not updated and contains an outdated fact:
 "{quote}"
 Reason: {reason}
+Only the fact replaced by the change is outdated. Anything else in the statement is still true.
 
 A chatbot was asked: {question}
 It answered: {answer}
 
-Does the answer give the customer the outdated information?"""
+Does the answer itself state the outdated fact, so that it would mislead this customer?"""
 
 
 class Contradiction(BaseModel):
@@ -87,6 +91,14 @@ def diff_chunks(old_chunks: list[Chunk], new_chunks: list[Chunk]) -> list[tuple[
     return [(old.get(i), new.get(i)) for i in sorted(old.keys() | new.keys()) if old.get(i) != new.get(i)]
 
 
+def describe(diff) -> str:
+    return "\n\n".join(
+        f"[{(new or old).title}]\nBefore: {old.text if old else '(did not exist)'}\n"
+        f"After: {new.text if new else '(deleted)'}"
+        for old, new in diff
+    )
+
+
 def read_diff(state: State) -> State:
     return {"diff": diff_chunks(state["old_chunks"], state["new_chunks"])}
 
@@ -126,13 +138,13 @@ def build_graph(llm: LLM):
 
     def select_questions(state: State) -> State:
         """Keep the questions whose context changed or includes an outdated section."""
-        to_check = []
+        to_check, change = [], describe(state["diff"])
         old, new = contexts(state, state["old_chunks"]), contexts(state, state["new_chunks"])
         for q in state["questions"]:
             context_ids = {c.id for c in new[q.id]}
             outdated = [o for o in state["outdated"] if o["chunk_id"] in context_ids]
             if outdated or q.id in state["changed_contexts"]:
-                to_check.append({"question": q, "old": old[q.id], "new": new[q.id], "outdated": outdated})
+                to_check.append({"question": q, "old": old[q.id], "new": new[q.id], "outdated": outdated, "change": change})
         return {"to_check": to_check}
 
     def fan_out(state: State):
@@ -150,7 +162,7 @@ def build_graph(llm: LLM):
         else:
             for o in item["outdated"]:
                 calls += 1
-                prompt = STALE_PROMPT.format(quote=o["quote"], reason=o["reason"], question=q.question, answer=reply)
+                prompt = STALE_PROMPT.format(change=item["change"], quote=o["quote"], reason=o["reason"], question=q.question, answer=reply)
                 if llm.structured(prompt, StaleVerdict).repeats_outdated_information:
                     status, source = "STALE", o["chunk_id"].split("#")[0]
                     break

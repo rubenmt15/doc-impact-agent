@@ -1,9 +1,11 @@
 import argparse
 import json
+import sqlite3
 import sys
+from contextlib import closing
 from pathlib import Path
 
-from .data import load_chunks, load_questions
+from .data import load_chunks, load_docs, load_questions
 from .evaluate import evaluate_change, markdown_table, rerun_all
 from .graph import analyse
 from .llm import LLM, Gemini
@@ -58,6 +60,61 @@ def evaluate(args, make_llm) -> int:
     return 0
 
 
+def open_fix_graph(args, db, llm):
+    from langgraph.checkpoint.sqlite import SqliteSaver
+
+    from .fix import FolderPublisher, build_fix_graph
+
+    return build_fix_graph(llm, FolderPublisher(args.output), SqliteSaver(db))
+
+
+def connect(args) -> sqlite3.Connection:
+    args.checkpoints.parent.mkdir(parents=True, exist_ok=True)
+    return sqlite3.connect(args.checkpoints, check_same_thread=False)
+
+
+def fix(args, make_llm) -> int:
+    from .fix import start_state
+
+    change = Path(args.change)
+    thread = args.thread or change.name
+    config = {"configurable": {"thread_id": thread}}
+    with closing(connect(args)) as db:
+        graph = open_fix_graph(args, db, make_llm(0))
+        graph.checkpointer.delete_thread(thread)  # start again if this change was analysed before
+        docs = args.data / "docs"
+        state = start_state(
+            change.name, load_docs(docs), load_docs(docs, change), load_questions(args.data / "questions.json")
+        )
+        result = graph.invoke(state, config, version="v2")
+        for i, status in sorted(result.value["affected"].items()):
+            print(f"{paint(status)} {i}")
+        print(f"\n{result.interrupts[0].value['summary']}")
+        print(f"Checked in {result.value['rounds']} round(s). Nothing has been written yet. Next:")
+        print(f"  doc-impact approve {thread}              documents and expected answers")
+        print(f"  doc-impact approve {thread} --docs-only  documents only")
+        print(f"  doc-impact reject {thread}")
+    return 0
+
+
+def decide(args, make_llm) -> int:
+    from langgraph.types import Command
+
+    config = {"configurable": {"thread_id": args.thread}}
+    with closing(connect(args)) as db:
+        graph = open_fix_graph(args, db, make_llm(0))
+        if graph.get_state(config).next != ("approve",):
+            sys.exit(f"Nothing is waiting for approval in {args.thread!r}")
+        final = graph.invoke(Command(resume=args.decision(args)), config, version="v2").value
+    if final["decision"] == "reject":
+        print("Rejected. Nothing was written.")
+        return 0
+    for i in sorted(final["affected"]):
+        print(f"{paint('BROKEN' if i in final['still_red'] else 'OK')} {i}")
+    print(f"\nWritten to {final['published']}")
+    return int(bool(final["still_red"]))
+
+
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -74,6 +131,20 @@ def main(argv=None) -> int:
     p.add_argument("--trials", type=int, default=1, help="independent repetitions")
     p.add_argument("--output", type=Path, default=Path("results/phase1.json"))
     p.set_defaults(run=evaluate)
+    p = commands.add_parser("fix", help="propose fixes for a change and wait for approval")
+    p.add_argument("change")
+    p.add_argument("--thread", help="name of this review (default: the change's folder name)")
+    p.set_defaults(run=fix)
+    approve = commands.add_parser("approve", help="accept the proposed fixes and write them")
+    approve.add_argument("--docs-only", action="store_true", help="leave the expected answers as they are")
+    approve.set_defaults(run=decide, decision=lambda a: "docs" if a.docs_only else "all")
+    reject = commands.add_parser("reject", help="discard the proposed fixes")
+    reject.set_defaults(run=decide, decision=lambda a: "reject")
+    for p in (approve, reject):
+        p.add_argument("thread")
+    for p in (commands.choices["fix"], approve, reject):
+        p.add_argument("--checkpoints", type=Path, default=Path(".doc-impact/checkpoints.sqlite"))
+        p.add_argument("--output", type=Path, default=Path("out"), help="folder for the approved files")
     args = parser.parse_args(argv)
 
     def make_llm(trial: int) -> LLM:

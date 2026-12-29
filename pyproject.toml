@@ -9,6 +9,7 @@ description = "Change a document and see which chatbot answers you just broke."
 requires-python = ">=3.11"
 dependencies = [
   "langgraph>=1.3,<2",
+  "langgraph-checkpoint-sqlite>=3.2,<4",
   "langchain-google-genai>=4.6,<5",
   "numpy>=2",
   "pydantic>=2",
