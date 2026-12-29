@@ -5,10 +5,13 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
+from dotenv import dotenv_values
+
 from .data import load_chunks, load_docs, load_questions
 from .evaluate import evaluate_change, markdown_table, rerun_all
 from .graph import analyse
 from .llm import LLM, Gemini
+from .trace import Trace
 
 COLOURS = {"BROKEN": "31", "STALE": "33", "OK": "32", "ALREADY FAILING": "90"}
 
@@ -22,8 +25,13 @@ def check(args, make_llm) -> int:
     change = Path(args.change)
     if not list(change.glob("*.md")):
         sys.exit(f"No .md files in {change}")
-    questions = load_questions(args.data / "questions.json")
-    state = analyse(load_chunks(args.data / "docs"), load_chunks(args.data / "docs", change), questions, make_llm(0))
+    questions = load_questions(args.questions or args.data / "questions.json")
+    llm, trace = make_llm(0), Trace()
+    llm.on_call = trace.model_call
+    old, new = load_chunks(args.data / "docs"), load_chunks(args.data / "docs", change)
+    state = analyse(old, new, questions, llm, [trace])
+    if args.trace:
+        trace.save(args.trace)
     for old, new in state["diff"]:
         print(f"{(new or old).id}\n  - {old.text if old else '(new section)'}\n  + {new.text if new else '(deleted)'}\n")
     for o in state["outdated"]:
@@ -37,7 +45,9 @@ def check(args, make_llm) -> int:
     ok = sum(r["status"] == "OK" for r in state["results"])
     print(f"{paint('OK')} {ok} checked and fine, {len(questions) - len(state['results'])} not affected")
     print(f"\nModel calls: {state['llm_calls']} (rerunning every test: {len(questions)})")
-    return int(any(r["status"] in ("BROKEN", "STALE") for r in state["results"]))
+    # With updated questions, a test that fails before and after is a wrong update, not an old problem.
+    bad = {"BROKEN", "STALE"} | ({"ALREADY FAILING"} if args.questions else set())
+    return int(any(r["status"] in bad for r in state["results"]))
 
 
 def evaluate(args, make_llm) -> int:
@@ -67,7 +77,15 @@ def open_fix_graph(args, db, llm):
 
     from .fix import FolderPublisher, build_fix_graph
 
-    return build_fix_graph(llm, FolderPublisher(args.output), SqliteSaver(db))
+    publisher = FolderPublisher(args.output)
+    if repository := getattr(args, "github", None):
+        from .github import GitHubPublisher
+
+        token = dotenv_values(".env").get("GITHUB_TOKEN")
+        if not token:
+            sys.exit("--github needs a GITHUB_TOKEN in .env")
+        publisher = GitHubPublisher(repository, token)
+    return build_fix_graph(llm, publisher, SqliteSaver(db))
 
 
 def connect(args) -> sqlite3.Connection:
@@ -113,7 +131,7 @@ def decide(args, make_llm) -> int:
         return 0
     for i in sorted(final["affected"]):
         print(f"{paint('BROKEN' if i in final['still_red'] else 'OK')} {i}")
-    print(f"\nWritten to {final['published']}")
+    print(f"\nPublished: {final['published']}")
     return int(bool(final["still_red"]))
 
 
@@ -128,6 +146,8 @@ def main(argv=None) -> int:
     commands = parser.add_subparsers(required=True)
     p = commands.add_parser("check", help="analyse one change (exit code 1 if any answer is affected)")
     p.add_argument("change", help="folder with the new version of the documents")
+    p.add_argument("--questions", type=Path, help="updated questions, to check a pull request that also edits them")
+    p.add_argument("--trace", type=Path, help="write one JSON line per graph node and model call")
     p.set_defaults(run=check)
     p = commands.add_parser("eval", help="measure the tool on every labelled change")
     p.add_argument("--trials", type=int, default=1, help="independent repetitions")
@@ -139,6 +159,7 @@ def main(argv=None) -> int:
     p.set_defaults(run=fix)
     approve = commands.add_parser("approve", help="accept the proposed fixes and write them")
     approve.add_argument("--docs-only", action="store_true", help="leave the expected answers as they are")
+    approve.add_argument("--github", metavar="OWNER/REPO", help="open a pull request instead of writing files")
     approve.set_defaults(run=decide, decision=lambda a: "docs" if a.docs_only else "all")
     reject = commands.add_parser("reject", help="discard the proposed fixes")
     reject.set_defaults(run=decide, decision=lambda a: "reject")

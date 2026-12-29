@@ -6,12 +6,12 @@ from pathlib import Path
 from .data import load_chunks, load_labels, load_questions
 from .graph import analyse
 from .llm import LLM
-from .rag import NumpyIndex, answer, retrieve_all
+from .rag import answer, make_index, retrieve_all
 
 
 def rerun_all(chunks, questions, llm) -> set[str]:
     """The baseline: answer every question and return the ids that fail."""
-    contexts = retrieve_all(questions, NumpyIndex(chunks, llm), llm)
+    contexts = retrieve_all(questions, make_index(chunks, llm), llm)
     with ThreadPoolExecutor(4) as pool:
         replies = pool.map(lambda q: answer(q.question, contexts[q.id], llm), questions)
         return {q.id for q, reply in zip(questions, replies, strict=True) if not q.passes(reply)}

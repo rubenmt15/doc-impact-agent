@@ -7,7 +7,7 @@ from fakes import GIFTS, QUESTIONS, RETURNS, FakeGemini
 
 from doc_impact.data import Question, load_chunks, load_labels, load_questions, split_document
 from doc_impact.evaluate import score
-from doc_impact.graph import analyse
+from doc_impact.graph import analyse, diff_chunks
 from doc_impact.llm import LLM, DailyQuotaExhausted, wait_for_quota
 
 DATA = Path(__file__).parent.parent / "data"
@@ -73,8 +73,7 @@ def test_dataset_is_consistent():
         labels = load_labels(change)
         assert set(labels["affected"]) <= ids
         assert set(labels["outdated_docs"]) <= docs
-        old, new = load_chunks(DATA / "docs"), load_chunks(DATA / "docs", change)
-        assert len(set(new) - set(old)) == 1
+        assert len(diff_chunks(load_chunks(DATA / "docs"), load_chunks(DATA / "docs", change))) == 1
 
 
 def test_waits_for_the_minute_quota_but_not_for_the_daily_one():

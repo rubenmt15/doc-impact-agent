@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from .data import Question, dump_questions, replace_section, split_docs
 from .graph import analyse, describe, diff_chunks, find_outdated
 from .llm import LLM
-from .rag import NumpyIndex, answer, retrieve_all
+from .rag import answer, make_index, retrieve_all
 
 MAX_ROUNDS = 3
 
@@ -159,7 +159,7 @@ def summary(state: FixState, with_tests: bool = True) -> str:
 
 def build_fix_graph(llm: LLM, publisher: Publisher, checkpointer):
     def contexts(docs: dict[str, str], questions: list[Question]):
-        return retrieve_all(questions, NumpyIndex(split_docs(docs), llm), llm)
+        return retrieve_all(questions, make_index(split_docs(docs), llm), llm)
 
     def answer_changed(state: FixState) -> dict[str, str]:
         """Answer again every question whose context differs from the original documents."""

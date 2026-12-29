@@ -1,0 +1,20 @@
+# The API with Postgres. It replays recorded answers; to call Gemini, set DOC_IMPACT_OFFLINE to 0.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_PASSWORD: local-only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 20
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DOC_IMPACT_DATABASE_URL: postgresql://postgres:local-only@db:5432/postgres
+      DOC_IMPACT_OFFLINE: "1"
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["./.env:/app/.env:ro"]

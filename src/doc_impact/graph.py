@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from .data import Chunk, Question
 from .llm import LLM
-from .rag import NumpyIndex, answer, embed_chunk, retrieve_all
+from .rag import answer, embed_chunk, make_index, retrieve_all
 
 CANDIDATES = 8
 
@@ -109,7 +109,7 @@ def read_diff(state: State) -> State:
 def find_outdated(diff, chunks: list[Chunk], llm: LLM) -> list[Outdated]:
     """Sections about the same topic as the change that still say what the old version said."""
     changed_ids = {c.id for pair in diff for c in pair if c}
-    index = NumpyIndex([c for c in chunks if c.id not in changed_ids], llm)
+    index = make_index([c for c in chunks if c.id not in changed_ids], llm)
     outdated: list[Outdated] = []
     for old, new in diff:
         candidates = index.search(embed_chunk(old or new, llm), CANDIDATES)
@@ -128,7 +128,7 @@ def find_outdated(diff, chunks: list[Chunk], llm: LLM) -> list[Outdated]:
 
 def build_graph(llm: LLM):
     def contexts(state: State, chunks: list[Chunk]) -> dict[str, list[Chunk]]:
-        return retrieve_all(state["questions"], NumpyIndex(chunks, llm), llm)
+        return retrieve_all(state["questions"], make_index(chunks, llm), llm)
 
     def find_changed_contexts(state: State) -> State:
         """Same context, same prompt: only questions that now retrieve different text can break."""
@@ -188,8 +188,8 @@ def build_graph(llm: LLM):
     return graph.compile()
 
 
-def analyse(old: list[Chunk], new: list[Chunk], questions: list[Question], llm: LLM) -> State:
+def analyse(old: list[Chunk], new: list[Chunk], questions: list[Question], llm: LLM, callbacks=None) -> State:
     state = {"old_chunks": old, "new_chunks": new, "questions": questions, "results": [], "llm_calls": 0}
-    final = build_graph(llm).invoke(state, {"max_concurrency": 4})
+    final = build_graph(llm).invoke(state, {"max_concurrency": 4, "callbacks": callbacks})
     final["results"].sort(key=lambda r: r["id"])
     return final

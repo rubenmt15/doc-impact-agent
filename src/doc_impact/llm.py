@@ -93,17 +93,22 @@ class LLM:
         self._data = json.loads(recordings.read_text("utf-8")) if recordings.exists() else {}
         self.trial = trial
         self.api_calls = 0
+        self.on_call = lambda **event: None  # set by Trace
 
     def _recorded(self, key_parts: list, call):
         key = hashlib.sha256(json.dumps(key_parts, ensure_ascii=False).encode()).hexdigest()[:24]
+        event = {"model": key_parts[0], "prompt_chars": len(key_parts[2])}
         if key in self._data:
+            self.on_call(**event, recorded=True, seconds=0.0)
             return self._data[key]
         with self._lock:
             if self._backend is None:
                 if self._make_backend is None:
                     raise RuntimeError("This call is not recorded. Run without --offline to make it.")
                 self._backend = self._make_backend()
+        start = time.perf_counter()
         value = call(self._backend)
+        self.on_call(**event, recorded=False, seconds=round(time.perf_counter() - start, 3))
         with self._lock:
             self.api_calls += 1
             self._data[key] = value

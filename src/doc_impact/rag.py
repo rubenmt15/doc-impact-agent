@@ -1,5 +1,6 @@
 """The chatbot under test: retrieve the closest chunks, then answer from them."""
 
+import os
 from typing import Protocol
 
 import numpy as np
@@ -21,7 +22,7 @@ Question: {question}"""
 
 
 class VectorIndex(Protocol):
-    """What the rest of the code needs from a vector store (pgvector will implement it in phase 3)."""
+    """What the rest of the code needs from a vector store."""
 
     def search(self, vector: np.ndarray, k: int) -> list[Chunk]: ...
 
@@ -35,6 +36,16 @@ class NumpyIndex:
         # Vectors have length 1, so the dot product is the cosine similarity.
         order = np.argsort(-(self._matrix @ vector), kind="stable")[:k]
         return [self._chunks[i] for i in order]
+
+
+def make_index(chunks: list[Chunk], llm: LLM) -> VectorIndex:
+    """Numpy by default; Postgres with pgvector when DOC_IMPACT_DATABASE_URL is set."""
+    url = os.environ.get("DOC_IMPACT_DATABASE_URL")
+    if not url:
+        return NumpyIndex(chunks, llm)
+    from .pgvector import PgVectorIndex
+
+    return PgVectorIndex(chunks, llm, url)
 
 
 def chunk_text(chunk: Chunk) -> str:

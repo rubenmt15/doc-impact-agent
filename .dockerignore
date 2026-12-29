@@ -1,0 +1,7 @@
+*
+!pyproject.toml
+!src
+!data
+!recordings
+**/__pycache__
+**/*.egg-info
