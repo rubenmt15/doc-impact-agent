@@ -1,0 +1,10 @@
+{
+  "split": "held-out",
+  "affected": [
+    "q82"
+  ],
+  "outdated_docs": [
+    "returns.md"
+  ],
+  "note": "The outdated document is the main returns policy."
+}

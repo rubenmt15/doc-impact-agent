@@ -35,4 +35,5 @@ class FakeGemini:
             sections = re.findall(r"^(\d+)\. \[.*?\]\n(.*)", prompt, re.MULTILINE)
             found = [{"section": int(n), "quote": t, "reason": "old window"} for n, t in sections if "30 days" in t]
             return schema(outdated=found if "14" in prompt else []).model_dump_json()
-        return schema(repeats_outdated_information="30" in prompt.split("It answered:")[1]).model_dump_json()
+        stale = "30" in prompt.split("It answered:")[1]
+        return schema(replaced_fact="", facts_in_answer=[], repeats_outdated_information=stale).model_dump_json()

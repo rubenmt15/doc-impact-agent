@@ -25,8 +25,9 @@ def evaluate_change(data: Path, change: Path, llm: LLM, failing_before: set[str]
     found = {r["id"]: r["status"] for r in state["results"] if r["status"] in ("BROKEN", "STALE")}
     return {
         "change": change.name,
+        "split": labels["split"],  # prompts were tuned on "development" changes only
         "trial": llm.trial,
-        "expected": {i: "BROKEN" for i in labels["broken"]} | {i: "STALE" for i in labels["stale"]},
+        "expected": labels["affected"],
         "tool": found,
         "tool_calls": state["llm_calls"],
         "tool_docs": sorted({o["chunk_id"].split("#")[0] for o in state["outdated"]}),

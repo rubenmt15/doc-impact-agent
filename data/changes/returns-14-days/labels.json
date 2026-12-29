@@ -1,11 +1,11 @@
 {
-  "broken": [
+  "split": "development",
+  "affected": [
     "q01",
-    "q05"
-  ],
-  "stale": [
+    "q05",
     "q10",
-    "q28"
+    "q28",
+    "q31"
   ],
   "outdated_docs": [
     "gifts.md",

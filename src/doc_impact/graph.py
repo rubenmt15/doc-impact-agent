@@ -56,7 +56,10 @@ class Contradictions(BaseModel):
 
 
 class StaleVerdict(BaseModel):
-    repeats_outdated_information: bool
+    # The model fills the fields in order, so it has to name the fact before judging the answer.
+    replaced_fact: str = Field(description="The value that is no longer true, and what it applies to")
+    facts_in_answer: list[str] = Field(description="Every value the answer gives, and what each applies to")
+    repeats_outdated_information: bool = Field(description="True only if any of those is the replaced value")
 
 
 class Outdated(TypedDict):

@@ -58,7 +58,7 @@ def test_recordings_replay_without_a_backend_and_trials_are_independent(tmp_path
 
 
 def test_score():
-    rows = [{"expected": {"q1": "BROKEN", "q2": "STALE"}, "tool": {"q1": "BROKEN", "q9": "STALE"}, "tool_calls": 4}]
+    rows = [{"expected": ["q1", "q2"], "tool": {"q1": "BROKEN", "q9": "STALE"}, "tool_calls": 4}]
     s = score(rows, "tool")
     assert (s["found"], s["false_alarms"], s["precision"], s["recall"]) == (1, 1, 0.5, 0.5)
 
@@ -66,13 +66,12 @@ def test_score():
 def test_dataset_is_consistent():
     ids = {q.id for q in load_questions(DATA / "questions.json")}
     docs = {p.name for p in (DATA / "docs").glob("*.md")}
-    assert len(ids) == 30 and len(docs) == 8
+    assert len(ids) == 100 and len(docs) == 20
     changes = [p for p in (DATA / "changes").iterdir() if p.is_dir()]
-    assert len(changes) == 5
+    assert len(changes) == 15
     for change in changes:
         labels = load_labels(change)
-        assert set(labels["broken"] + labels["stale"]) <= ids
-        assert not set(labels["broken"]) & set(labels["stale"])
+        assert set(labels["affected"]) <= ids
         assert set(labels["outdated_docs"]) <= docs
         old, new = load_chunks(DATA / "docs"), load_chunks(DATA / "docs", change)
         assert len(set(new) - set(old)) == 1

@@ -1,8 +1,9 @@
 {
-  "broken": [
-    "q27"
+  "split": "development",
+  "affected": [
+    "q27",
+    "q33"
   ],
-  "stale": [],
   "outdated_docs": [],
   "note": "No other document mentions opening hours."
 }

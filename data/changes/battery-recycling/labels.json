@@ -1,0 +1,8 @@
+{
+  "split": "held-out",
+  "affected": [
+    "q93"
+  ],
+  "outdated_docs": [],
+  "note": "New information: the chatbot could not answer this before."
+}

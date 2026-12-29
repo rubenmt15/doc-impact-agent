@@ -1,6 +1,6 @@
 {
-  "broken": [],
-  "stale": [],
+  "split": "development",
+  "affected": [],
   "outdated_docs": [],
   "note": "Only a typo. Anything flagged here is a false alarm."
 }

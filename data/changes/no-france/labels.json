@@ -1,0 +1,12 @@
+{
+  "split": "held-out",
+  "affected": [
+    "q16",
+    "q36",
+    "q100"
+  ],
+  "outdated_docs": [
+    "trade.md"
+  ],
+  "note": "'Do you deliver to Italy?' keeps the same answer."
+}

@@ -1,0 +1,12 @@
+{
+  "split": "held-out",
+  "affected": [
+    "q25",
+    "q48",
+    "q49"
+  ],
+  "outdated_docs": [
+    "faq.md"
+  ],
+  "note": "A deleted section: the FAQ still offers instalments."
+}

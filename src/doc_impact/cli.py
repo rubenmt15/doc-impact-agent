@@ -51,12 +51,14 @@ def evaluate(args, make_llm) -> int:
         for change in sorted(p for p in (args.data / "changes").iterdir() if p.is_dir()):
             row = evaluate_change(args.data, change, llm, failing)
             rows.append(row | {"failing_before": sorted(failing)})
-            missed = sorted(row["expected"].keys() - row["tool"].keys())
-            extra = sorted(row["tool"].keys() - row["expected"].keys())
+            missed = sorted(set(row["expected"]) - row["tool"].keys())
+            extra = sorted(row["tool"].keys() - set(row["expected"]))
             print(f"  {change.name:<18} found {sorted(row['tool'])}  missed {missed}  false alarms {extra}")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(rows, indent=2) + "\n", "utf-8")
-    print("\n" + markdown_table(rows))
+    for split in sorted({r["split"] for r in rows}):
+        part = [r for r in rows if r["split"] == split]
+        print(f"\n{split} ({len({r['change'] for r in part})} changes)\n\n{markdown_table(part)}")
     return 0
 
 

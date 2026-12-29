@@ -1,8 +1,7 @@
 {
-  "broken": [
-    "q06"
-  ],
-  "stale": [
+  "split": "development",
+  "affected": [
+    "q06",
     "q26"
   ],
   "outdated_docs": [

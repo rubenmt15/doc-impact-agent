@@ -1,0 +1,9 @@
+{
+  "split": "held-out",
+  "affected": [
+    "q67",
+    "q68"
+  ],
+  "outdated_docs": [],
+  "note": "No other document mentions the price."
+}
