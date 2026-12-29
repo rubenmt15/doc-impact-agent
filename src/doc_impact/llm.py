@@ -119,7 +119,13 @@ class LLM:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self._path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self._data, indent=0, sort_keys=True, ensure_ascii=False), "utf-8")
-        tmp.replace(self._path)
+        for attempt in range(20):
+            try:
+                return tmp.replace(self._path)
+            except PermissionError:  # Windows: another program is reading the file
+                if attempt == 19:
+                    raise
+                time.sleep(0.1)
 
     def text(self, prompt: str) -> str:
         return self._recorded([CHAT_MODEL, self.trial, prompt], lambda b: b.generate(prompt, None))
