@@ -1,0 +1,16 @@
+{
+  "broken": [
+    "q01",
+    "q05"
+  ],
+  "stale": [
+    "q10",
+    "q28"
+  ],
+  "outdated_docs": [
+    "gifts.md",
+    "loyalty.md",
+    "stores.md"
+  ],
+  "note": "q23 is not affected: Gold members keep 60 days, even though loyalty.md still mentions 'the usual 30 days'."
+}

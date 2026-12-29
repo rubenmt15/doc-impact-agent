@@ -1,0 +1,13 @@
+{
+  "broken": [
+    "q13",
+    "q30"
+  ],
+  "stale": [
+    "q24"
+  ],
+  "outdated_docs": [
+    "loyalty.md"
+  ],
+  "note": ""
+}

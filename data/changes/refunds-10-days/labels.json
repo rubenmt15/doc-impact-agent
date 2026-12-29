@@ -1,0 +1,12 @@
+{
+  "broken": [
+    "q06"
+  ],
+  "stale": [
+    "q26"
+  ],
+  "outdated_docs": [
+    "payments.md"
+  ],
+  "note": ""
+}
