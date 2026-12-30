@@ -2,7 +2,7 @@
 
 **Change a document and see which chatbot answers you just broke. Then approve the fix.**
 
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB) ![LangGraph](https://img.shields.io/badge/LangGraph-1.3-1C3C3C) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+[![Tests](https://github.com/rubenmt15/doc-impact-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/rubenmt15/doc-impact-agent/actions/workflows/tests.yml) ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB) ![LangGraph](https://img.shields.io/badge/LangGraph-1.3-1C3C3C) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 ![Demo: a change to the return policy breaks five answers, and after approving the fix they all pass](docs/demo.svg)
 
@@ -27,6 +27,11 @@ A shop cuts its return window from 30 to 14 days and updates `returns.md`. Two t
 Rerunning your tests shows the first kind. It cannot show the second.
 
 ## Quick start
+
+```bash
+git clone https://github.com/rubenmt15/doc-impact-agent.git
+cd doc-impact-agent
+```
 
 No API key needed: every model response behind the demo is recorded in the repository.
 
@@ -206,9 +211,9 @@ To recompute the table: `doc-impact --offline eval`. To run the tests: `pytest`.
 | HTTP API | `uvicorn --factory doc_impact.api:from_environment`, then open `/docs` | Tested. It has no authentication, so keep it on localhost |
 | Pull request | `doc-impact approve NAME --github OWNER/REPO` with `GITHUB_TOKEN` in `.env` | Tested against a simulated GitHub only |
 | Trace | `doc-impact check CHANGE --trace trace.jsonl` | Tested. One line per graph node and model call |
-| pgvector | Set `DOC_IMPACT_DATABASE_URL` | Not run yet. CI includes a test for it |
-| Docker | `docker compose up` | Not run yet |
-| GitHub Actions | [Tests](.github/workflows/tests.yml) and a [check on each pull request](.github/workflows/doc-impact.yml) | Not run yet |
+| pgvector | Set `DOC_IMPACT_DATABASE_URL` | Tested in CI |
+| Docker | `docker compose up` starts the API and Postgres on `localhost:8000` | Tested in CI with recorded answers |
+| Pull request check | [Workflow](.github/workflows/doc-impact.yml) that reviews each document change. It needs a `GEMINI_API_KEY` secret | Not run yet |
 
 ## Limits
 

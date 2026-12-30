@@ -29,4 +29,20 @@ jobs:
         run: |
           doc-impact --offline eval --output /tmp/results.json
           diff /tmp/results.json results/phase3.json
-      - run: docker build -t doc-impact-agent .
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach
+      - name: Review a change through the API, with pgvector and recorded answers
+        run: |
+          curl --silent --fail --retry 30 --retry-delay 2 --retry-all-errors localhost:8000/health
+          jq --null-input --rawfile text data/changes/returns-14-days/returns.md \
+            '{change: "returns-14-days", docs: {"returns.md": $text}}' > review.json
+          curl --silent --fail-with-body --json @review.json localhost:8000/reviews | tee result.json
+          jq --exit-status '.status == "waiting for approval" and (.affected | length) == 5' result.json
+          id=$(jq --raw-output .id result.json)
+          curl --silent --fail-with-body --json '{"decision": "all"}' "localhost:8000/reviews/$id/decision" | tee done.json
+          jq --exit-status '.still_red == []' done.json
+      - if: failure()
+        run: docker compose logs
