@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 488" role="img" aria-label="Terminal demo: a change to the return policy breaks five answers; after approving the fix they all pass"><rect width="820" height="488" rx="10" fill="#0d1117"/>
+<circle cx="22" cy="20" r="6" fill="#ff5f57"/>
+<circle cx="42" cy="20" r="6" fill="#febc2e"/>
+<circle cx="62" cy="20" r="6" fill="#28c840"/>
+<g font-family="ui-monospace,SFMono-Regular,Consolas,Menlo,monospace" font-size="14">
+<text x="22" y="56" xml:space="preserve"><tspan fill="#8b949e">$ </tspan><tspan fill="#e6edf3">doc-impact check data/changes/returns-14-days</tspan></text>
+<text x="22" y="100" xml:space="preserve"><tspan fill="#ff7b72">  - You can return most items within 30 days of delivery.</tspan></text>
+<text x="22" y="122" xml:space="preserve"><tspan fill="#7ee787">  + You can return most items within 14 days of delivery.</tspan></text>
+<text x="22" y="166" xml:space="preserve"><tspan fill="#79c0ff">OUTDATED DOCUMENT  </tspan><tspan fill="#e6edf3">gifts.md, stores.md, loyalty.md</tspan></text>
+<text x="22" y="210" xml:space="preserve"><tspan fill="#ff7b72">BROKEN  </tspan><tspan fill="#e6edf3">My sofa was delivered three weeks ago. Can I still return it?</tspan></text>
+<text x="22" y="232" xml:space="preserve"><tspan fill="#e3b341">STALE   </tspan><tspan fill="#e6edf3">How many days do I have to return something I bought online?</tspan></text>
+<text x="22" y="254" xml:space="preserve"><tspan fill="#e3b341">STALE   </tspan><tspan fill="#e6edf3">I received a gift I don&#x27;t like. How long do I have to return it?</tspan></text>
+<text x="22" y="276" xml:space="preserve"><tspan fill="#e3b341">STALE   </tspan><tspan fill="#e6edf3">How long do I have to return an online order at a store?</tspan></text>
+<text x="22" y="298" xml:space="preserve"><tspan fill="#e3b341">STALE   </tspan><tspan fill="#e6edf3">Can I still return an unused lamp 20 days after delivery?</tspan></text>
+<text x="22" y="320" xml:space="preserve"><tspan fill="#7ee787">OK      </tspan><tspan fill="#8b949e">10 checked and fine, 85 not affected</tspan></text>
+<text x="22" y="364" xml:space="preserve"><tspan fill="#8b949e">$ </tspan><tspan fill="#e6edf3">doc-impact fix data/changes/returns-14-days</tspan></text>
+<text x="22" y="386" xml:space="preserve"><tspan fill="#8b949e">  3 documents and 5 expected answers to update. Waiting for approval.</tspan></text>
+<text x="22" y="430" xml:space="preserve"><tspan fill="#8b949e">$ </tspan><tspan fill="#e6edf3">doc-impact approve returns-14-days</tspan></text>
+<text x="22" y="452" xml:space="preserve"><tspan fill="#7ee787">OK  q01   OK  q05   OK  q10   OK  q28   OK  q31</tspan></text>
+</g></svg>
